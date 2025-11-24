@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combate Elemental en Tiempo Real</title>
+    <!-- Tailwind CSS CDN for UI elements outside the canvas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #1f2937; } /* bg-gray-800 */
+        
+        #game-area {
+            background-color: #374151; /* bg-gray-700 */
+            border-radius: 12px;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.5);
+            margin: 0 auto;
+        }
+
+        /* Estilo para el contenedor principal para centrarlo */
+        .main-container {
+            max-width: 1000px;
+            width: 95%;
+            margin: 20px auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Cubos de vida en la UI */
+        .health-bar-container {
+            height: 16px;
+            background-color: #b91c1c; /* red-700 */
+            border: 2px solid #fff;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .health-bar-fill {
+            height: 100%;
+            background-color: #10b981; /* emerald-500 */
+            transition: width 0.3s ease-out;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="main-container">
+
+        <!-- Área de Juego (Canvas) -->
+        <canvas id="game-area" width="800" height="400"></canvas>
+
+        <!-- Panel de Información y Controles -->
+        <div id="ui-panel" class="bg-gray-900 text-white p-6 rounded-xl shadow-2xl">
+            
+            <!-- HP Bars and Status -->
+            <div id="combat-info" class="mb-6 hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <!-- Player HP -->
+                    <div class="w-1/2 pr-2">
+                        <h3 class="text-lg font-bold text-blue-400">JUGADOR (<span id="player-element-ui"></span>)</h3>
+                        <div class="health-bar-container">
+                            <div id="player-hp-fill" class="health-bar-fill" style="width: 100%;"></div>
+                        </div>
+                        <div id="player-hp-text" class="text-sm mt-1 text-gray-400"></div>
+                    </div>
+                    <!-- Sage HP -->
+                    <div class="w-1/2 pl-2">
+                        <h3 class="text-lg font-bold text-purple-400 text-right">SABIO (<span id="sage-element-ui"></span>)</h3>
+                        <div class="health-bar-container">
+                            <div id="sage-hp-fill" class="health-bar-fill" style="width: 100%;"></div>
+                        </div>
+                        <div id="sage-hp-text" class="text-sm mt-1 text-gray-400 text-right"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pre-Combat/Element Selection Screen -->
+            <div id="pre-combat-screen" class="text-center">
+                <h2 class="text-2xl font-bold mb-4">Configuración de Combate</h2>
+                
+                <!-- Selector de Elemento del Sabio -->
+                <div class="mb-6 bg-gray-800 p-4 rounded-lg inline-block border border-gray-700">
+                    <label for="sage-select" class="block text-purple-400 font-bold mb-2">Elige el Elemento del Sabio:</label>
+                    <select id="sage-select" class="bg-gray-700 text-white border border-gray-600 rounded px-4 py-2 focus:outline-none focus:border-purple-500 w-full">
+                        <option value="Random">❓ Aleatorio</option>
+                        <optgroup label="Nuevos">
+                            <option value="Edy">🌫️ Edy (Niebla)</option>
+                            <option value="Silvia">✨ Silvia (Cura)</option>
+                            <option value="Kael">🔥 Kael (Fuego)</option>
+                            <option value="Liora">🛡️ Liora (Prot. Ígnea)</option>
+                        </optgroup>
+                        <optgroup label="Clásicos">
+                            <option value="Agua">💦 Agua</option>
+                            <option value="Fuego">🔥 Fuego</option>
+                            <option value="Madera">🌳 Madera</option>
+                            <option value="Metal">⚙️ Metal</option>
+                            <option value="Tierra">🪨 Tierra</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <p class="text-gray-400 mb-4">Ahora, selecciona <strong>TU</strong> personaje/elemento:</p>
+                <div class="flex flex-wrap justify-center gap-4">
+                    <!-- Nuevos Personajes -->
+                    <button onclick="selectElement('Edy')" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg border-2 border-gray-400">
+                        🌫️ Edy <br><span class="text-xs font-normal">Niebla (Evasión)</span>
+                    </button>
+                    <button onclick="selectElement('Silvia')" class="bg-teal-500 hover:bg-teal-600 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg border-2 border-teal-300">
+                        ✨ Silvia <br><span class="text-xs font-normal">Sanación</span>
+                    </button>
+                    <button onclick="selectElement('Kael')" class="bg-orange-600 hover:bg-orange-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg border-2 border-orange-400">
+                        🔥 Kael <br><span class="text-xs font-normal">Ataque Estado</span>
+                    </button>
+                    <button onclick="selectElement('Liora')" class="bg-pink-600 hover:bg-pink-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg border-2 border-pink-400">
+                        🛡️ Liora <br><span class="text-xs font-normal">Protección Ígnea</span>
+                    </button>
+                    
+                    <!-- Elementos Clásicos -->
+                    <button onclick="selectElement('Agua')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg">
+                        💦 Agua
+                    </button>
+                    <button onclick="selectElement('Fuego')" class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg">
+                        🔥 Fuego
+                    </button>
+                    <button onclick="selectElement('Madera')" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg">
+                        🌳 Madera
+                    </button>
+                    <button onclick="selectElement('Metal')" class="bg-gray-400 hover:bg-gray-500 text-gray-900 font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg">
+                        ⚙️ Metal
+                    </button>
+                    <button onclick="selectElement('Tierra')" class="bg-yellow-800 hover:bg-yellow-900 text-white font-bold py-3 px-6 rounded-lg transition duration-200 shadow-lg">
+                        🪨 Tierra
+                    </button>
+                </div>
+            </div>
+
+            <!-- Combat Controls and Log -->
+            <div id="combat-controls" class="hidden">
+                <div class="flex justify-between items-start">
+                    <!-- Stats and Instructions -->
+                    <div class="w-1/3">
+                        <h4 class="font-bold text-gray-300 mb-2 border-b border-gray-700 pb-1">Controles:</h4>
+                        <ul class="text-sm space-y-1 text-gray-400">
+                            <li><span class="font-mono bg-gray-700 p-1 rounded">A / D</span>: Moverse</li>
+                            <li><span class="font-mono bg-gray-700 p-1 rounded">ESPACIO</span>: Saltar</li>
+                            <li><span class="font-mono bg-gray-700 p-1 rounded">J</span>: Golpe Básico</li>
+                            <!-- Lógica para Agua/Metal -->
+                            <li id="ctrl-charge-li" class="hidden"><span class="font-mono bg-gray-700 p-1 rounded">L</span>: Cargar Ráfaga de Agua</li>
+                            <li><span class="font-mono bg-gray-700 p-1 rounded">K</span>: <span id="ctrl-k-action">Mov. Característico</span></li>
+                        </ul>
+                    </div>
+
+                    <!-- Action Buttons for Mobile/Alternative -->
+                    <div class="w-1/3 text-center space-y-2">
+                        <h4 class="font-bold text-gray-300 border-b border-gray-700 pb-1">Acciones:</h4>
+                        <button id="btn-basic" onclick="handleAttack('basico')" class="w-full bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg text-sm" disabled>
+                            Golpe Básico (J)
+                        </button>
+                        <!-- Botón para cargar (solo Agua/Metal) -->
+                        <button id="btn-charge" onclick="handleAttack('cargar')" class="w-full bg-blue-800 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm hidden" disabled>
+                            Cargar Ráfaga (L) - (<span id="energy-status-ui">0/24</span>)
+                        </button>
+                        <!-- Botón para Especial (K) -->
+                        <button id="btn-special" onclick="handleAttack('caracteristico')" class="w-full bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-2 px-4 rounded-lg text-sm" disabled>
+                            Mov. Característico (K) - (<span id="burst-status-ui">N/A</span>)
+                        </button>
+                    </div>
+
+                    <!-- Log -->
+                    <div class="w-1/3 pl-4">
+                        <h4 class="font-bold text-gray-300 mb-2 border-b border-gray-700 pb-1">Registro:</h4>
+                        <div id="combat-log" class="h-24 overflow-y-auto p-2 bg-gray-800 rounded text-xs space-y-1 text-gray-300">
+                            <!-- Los mensajes del combate aparecerán aquí -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Modal de Fin de Juego -->
+            <div id="game-over-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center p-4 z-50">
+                <div class="bg-white p-8 rounded-xl shadow-2xl text-center">
+                    <h2 id="modal-title" class="text-3xl font-bold mb-4"></h2>
+                    <p id="modal-message" class="text-lg mb-6 text-gray-600"></p>
+                    <button onclick="location.reload()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition duration-200">
+                        Reiniciar Simulación
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- GAME CONSTANTS ---
+        const GAME_STATE = {
+            SETUP: 'SETUP',
+            EXPLORATION: 'EXPLORATION',
+            COMBAT: 'COMBAT',
+            GAME_OVER: 'GAME_OVER'
+        };
+        // Agregados Edy y Silvia a la lista
+        const ELEMENTS = ['Agua', 'Fuego', 'Madera', 'Metal', 'Tierra', 'Kael', 'Liora', 'Edy', 'Silvia'];
+        
+        const ELEMENT_COLORS = {
+            'Agua': '#3b82f6', // Blue-500
+            'Fuego': '#ef4444', // Red-500
+            'Madera': '#10b981', // Emerald-500
+            'Metal': '#9ca3af', // Gray-400
+            'Tierra': '#92400e', // Yellow-900 (Brown)
+            'Kael': '#f97316', // Orange-500
+            'Liora': '#db2777', // Pink-600
+            'Edy': '#64748b', // Slate-500 (Gris Niebla)
+            'Silvia': '#2dd4bf' // Teal-400 (Cura)
+        };
+        const MAX_HP_MULTIPLIER = 10;
+        const GROUND_Y = 350; 
+        const CUBE_SIZE = 40;
+        const MELEE_RANGE = 50; 
+        const PROJECTILE_SIZE = 10;
+        const MOVE_SPEED = 4;
+        const JUMP_VELOCITY = -12;
+        const GRAVITY = 0.5;
+        const PLAYER_COLOR = '#3b82f6'; 
+
+        // Cooldowns en frames (60 FPS)
+        const BASIC_ATTACK_MIN_COOLDOWN = 60; 
+        const BASIC_ATTACK_MAX_COOLDOWN = 120; 
+        const SPECIAL_ATTACK_COOLDOWN = 45; 
+        const CHARGE_COOLDOWN = 90; 
+        const SAGE_SPECIAL_COOLDOWN = 120; 
+        const SAGE_BASIC_COOLDOWN = 60; 
+        const WATER_BURST_COOLDOWN = 15; 
+        const VINE_DURATION = 5 * 60; 
+        const BURN_DURATION = 5 * 60; 
+        const BUFF_DURATION = 5 * 60; 
+        const FOG_DURATION = 10 * 60; // 10 segundos para Edy
+
+        // Energía
+        const MAX_ENERGY = 24;
+        const ENERGY_ON_HIT = 5; 
+        const ENERGY_ON_HITTING = 3; 
+
+        // --- STATS CONFIGURATION ---
+        const PLAYER_STATS = {
+            hp_base: 50, ba: 50, sa: 50, def: 50
+        }; 
+
+        const SAGE_STATS = {
+            hp_base: 30, ba: 30, sa: 90, def: 30
+        }; 
+
+        // --- GAME VARIABLES ---
+        let canvas, ctx;
+        let gameState = GAME_STATE.SETUP;
+        let player = null;
+        let sage = null;
+        let keys = {};
+        let projectiles = [];
+        let vines = []; 
+
+        // --- CHARACTER OBJECT TEMPLATE ---
+        function createCharacter(name, x, y, stats, color, element) {
+            const maxHP = stats.hp_base * MAX_HP_MULTIPLIER;
+            return {
+                name: name,
+                x: x,
+                y: y,
+                w: CUBE_SIZE,
+                h: CUBE_SIZE,
+                vx: 0,
+                vy: 0,
+                onGround: false,
+                element: element,
+                color: color,
+                currentHP: maxHP,
+                maxHP: maxHP,
+                ba: stats.ba,
+                sa: stats.sa,
+                def: stats.def,
+                attackCooldown: 0,
+                isHit: false,
+                energy: 0, 
+                // Variables específicas
+                waterBurstCharges: 0,
+                basicAttackCooldown: 0,
+                metalBuff: 1.0, 
+                // Variables de estado
+                burnTimer: 0, // Kael
+                defenseBuffTimer: 0, // Liora
+                evasionTimer: 0, // Edy (Niebla)
+            };
+        }
+
+        // --- GAME INITIALIZATION ---
+
+        window.onload = function () {
+            canvas = document.getElementById('game-area');
+            ctx = canvas.getContext('2d');
+            
+            player = createCharacter('Jugador', 50, GROUND_Y - CUBE_SIZE, PLAYER_STATS, PLAYER_COLOR, null);
+            sage = createCharacter('Sabio', canvas.width - 50 - CUBE_SIZE, SAGE_STATS, '#9ca3af', 'Metal'); // Placeholder
+
+            window.addEventListener('keydown', (e) => { 
+                keys[e.code] = true; 
+                if(e.code === 'Space') e.preventDefault();
+            });
+            window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+            drawGround();
+            logMessage("¡Bienvenido! Configura el combate para comenzar.");
+        };
+
+        // --- ELEMENT SELECTION ---
+
+        function selectElement(playerChoice) {
+            if (gameState !== GAME_STATE.SETUP) return;
+
+            // 1. Configurar Sabio
+            const sageSelectValue = document.getElementById('sage-select').value;
+            let sageFinalElement = sageSelectValue;
+            if (sageSelectValue === 'Random') {
+                sageFinalElement = ELEMENTS[Math.floor(Math.random() * ELEMENTS.length)];
+            }
+            sage = createCharacter('Sabio', canvas.width - 50 - CUBE_SIZE, GROUND_Y - CUBE_SIZE, SAGE_STATS, ELEMENT_COLORS[sageFinalElement], sageFinalElement);
+
+            // 2. Configurar Jugador
+            player.element = playerChoice;
+            player.color = ELEMENT_COLORS[playerChoice];
+            
+            // UI
+            document.getElementById('player-element-ui').textContent = player.element;
+            document.getElementById('sage-element-ui').textContent = sage.element;
+            document.getElementById('pre-combat-screen').classList.add('hidden');
+            document.getElementById('combat-controls').classList.remove('hidden');
+
+            updatePlayerSpecialUI(); 
+            document.getElementById('combat-info').classList.remove('hidden');
+            document.getElementById('btn-basic').disabled = false;
+
+            gameState = GAME_STATE.EXPLORATION;
+            logMessage(`Has elegido ${playerChoice}.`, ELEMENT_COLORS[playerChoice]);
+            logMessage(`El Sabio peleará con ${sage.element}.`, ELEMENT_COLORS[sage.element]);
+            logMessage("--- MODO EXPLORACIÓN ---", 'text-yellow-400');
+            logMessage("Acércate al Sabio para iniciar.");
+
+            gameLoop();
+        }
+
+        // --- GAME LOOP & UPDATE ---
+
+        function gameLoop(timestamp) {
+            if (gameState === GAME_STATE.GAME_OVER) return;
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update() {
+            applyPhysics(player);
+            applyPhysics(sage);
+            handlePlayerInput();
+
+            if (gameState === GAME_STATE.EXPLORATION && checkCollision(player, sage)) {
+                enterCombat();
+            }
+
+            if (gameState === GAME_STATE.COMBAT) {
+                sageAI();
+                updateProjectiles();
+                updateVines();
+                updateStatusEffects(player);
+                updateStatusEffects(sage);
+
+                if (player.attackCooldown > 0) player.attackCooldown--;
+                if (sage.attackCooldown > 0) sage.attackCooldown--;
+                if (sage.basicAttackCooldown > 0) sage.basicAttackCooldown--; 
+
+                if (player.attackCooldown === 0) {
+                     document.getElementById('btn-basic').disabled = false;
+                     if (player.element === 'Agua') {
+                        document.getElementById('btn-charge').disabled = player.energy < MAX_ENERGY || player.waterBurstCharges >= 3;
+                     }
+                }
+
+                updateHPBar(player, 'player-hp-fill', 'player-hp-text');
+                updateHPBar(sage, 'sage-hp-fill', 'sage-hp-text');
+                updatePlayerSpecialUI(); 
+
+                if (player.currentHP <= 0 || sage.currentHP <= 0) {
+                    endGame(player.currentHP <= 0 ? 'sage' : 'player');
+                }
+            }
+        }
+
+        // --- STATUS EFFECTS ---
+        function updateStatusEffects(char) {
+            // Quemadura
+            if (char.burnTimer > 0) {
+                char.burnTimer--;
+                if (char.burnTimer % 30 === 0) {
+                    char.currentHP = Math.max(0, char.currentHP - 2);
+                }
+                if (char.burnTimer === 0) logMessage(`Quemaduras de ${char.name} extinguidas.`, 'text-gray-400');
+            }
+            // Buff Defensa
+            if (char.defenseBuffTimer > 0) {
+                char.defenseBuffTimer--;
+                if (char.defenseBuffTimer === 0) logMessage(`Protección de ${char.name} terminada.`, 'text-gray-400');
+            }
+            // Evasión (Edy/Niebla)
+            if (char.evasionTimer > 0) {
+                char.evasionTimer--;
+                if (char.evasionTimer === 0) logMessage(`La Niebla de ${char.name} se disipa.`, 'text-gray-400');
+            }
+        }
+
+        // --- PHYSICS ---
+        function applyPhysics(char) {
+            char.vy += GRAVITY;
+            char.x += char.vx;
+            char.y += char.vy;
+            if (char.onGround) char.vx *= 0.85;
+            if (char.y + char.h > GROUND_Y) {
+                char.y = GROUND_Y - char.h;
+                char.vy = 0;
+                char.onGround = true;
+            } else {
+                char.onGround = false;
+            }
+            if (char.x < 0) char.x = 0;
+            if (char.x + char.w > canvas.width) char.x = canvas.width - char.w;
+        }
+
+        function handlePlayerInput() {
+            if (gameState === GAME_STATE.SETUP) return;
+            if (keys['KeyA']) player.vx = -MOVE_SPEED;
+            else if (keys['KeyD']) player.vx = MOVE_SPEED;
+            else player.vx = 0;
+            if (keys['Space'] && player.onGround) {
+                player.vy = JUMP_VELOCITY;
+                player.onGround = false;
+            }
+            if (gameState === GAME_STATE.COMBAT) {
+                if (keys['KeyJ'] && player.attackCooldown === 0) {
+                    handleAttack('basico');
+                    keys['KeyJ'] = false; 
+                }
+                if (keys['KeyK'] && player.attackCooldown === 0) {
+                    handleAttack('caracteristico'); 
+                    keys['KeyK'] = false; 
+                }
+                if (keys['KeyL'] && player.element === 'Agua') {
+                    handleAttack('cargar');
+                    keys['KeyL'] = false; 
+                }
+            }
+        }
+
+        function enterCombat() {
+            gameState = GAME_STATE.COMBAT;
+            document.getElementById('combat-info').classList.remove('hidden');
+            document.getElementById('btn-basic').disabled = false;
+            updatePlayerSpecialUI(); 
+            logMessage("--- ¡COMBATE INICIADO! ---", 'text-red-500 font-bold');
+        }
+
+        // --- COMBAT CORE ---
+
+        // Función auxiliar para aplicar daño (Maneja Evasión de Edy)
+        function tryApplyDamage(attacker, defender, rawDamage, typeStr) {
+            // Chequeo de Evasión (Edy/Niebla)
+            if (defender.evasionTimer > 0) {
+                // 33% probabilidad de golpe, 67% de fallo
+                if (Math.random() > 0.33) {
+                    logMessage(`¡${attacker.name} FALLÓ el ataque debido a la Niebla!`, 'text-gray-500');
+                    // Efecto visual de "MISS" podría ir aquí
+                    return false; 
+                }
+            }
+
+            // Aplicar Daño
+            defender.currentHP = Math.max(0, defender.currentHP - rawDamage);
+            defender.isHit = true; 
+            setTimeout(() => defender.isHit = false, 100);
+            
+            // Energía
+            defender.energy = Math.min(MAX_ENERGY, defender.energy + ENERGY_ON_HIT);
+            attacker.energy = Math.min(MAX_ENERGY, attacker.energy + ENERGY_ON_HITTING);
+            
+            return true;
+        }
+
+        function handleAttack(type) {
+            const attacker = player;
+            if (type !== 'cargar' && attacker.attackCooldown > 0) return;
+            
+            if (type === 'basico') {
+                const distanceX = Math.abs((attacker.x + attacker.w / 2) - (sage.x + sage.w / 2));
+                if (distanceX < CUBE_SIZE + MELEE_RANGE) {
+                    let damage = calculateDamage(attacker, 'basico');
+                    if (attacker.metalBuff > 1.0) { damage *= 2; attacker.metalBuff = 1.0; logMessage(`¡BONO METAL!`, 'text-gray-400'); }
+                    
+                    if (tryApplyDamage(attacker, sage, damage, 'Básico')) {
+                        logMessage(`Jugador golpe básico: ${Math.round(damage)} daño.`, 'text-green-400');
+                    }
+                } else {
+                    logMessage(`Golpe Básico fallido: Lejos.`, 'text-red-400');
+                }
+                attacker.attackCooldown = Math.floor(Math.random() * 61) + 60;
+                document.getElementById('btn-basic').disabled = true;
+
+            } else if (type === 'cargar' && attacker.element === 'Agua') {
+                if (attacker.energy < MAX_ENERGY || attacker.waterBurstCharges >= 3) return;
+                attacker.energy = 0; attacker.waterBurstCharges = 3; attacker.attackCooldown = CHARGE_COOLDOWN; 
+                logMessage(`Jugador carga Ráfagas de Agua.`, 'text-blue-400');
+
+            } else if (type === 'caracteristico') {
+                if (attacker.element !== 'Agua' && attacker.energy < MAX_ENERGY) {
+                    logMessage(`Necesitas Energía.`, 'text-yellow-500'); return;
+                }
+                if (attacker.element !== 'Agua') attacker.energy = 0;
+
+                // --- HABILIDADES ESPECIALES ---
+
+                if (attacker.element === 'Edy') {
+                    // EDY: Niebla
+                    attacker.evasionTimer = FOG_DURATION;
+                    logMessage(`¡EDY! Niebla activada (10s). Evasión aumentada.`, 'text-slate-400');
+
+                } else if (attacker.element === 'Silvia') {
+                    // SILVIA: Cura
+                    const healAmount = attacker.maxHP * 0.2; // 1/5
+                    attacker.currentHP = Math.min(attacker.maxHP, attacker.currentHP + healAmount);
+                    logMessage(`¡SILVIA! Te has curado ${Math.round(healAmount)} HP.`, 'text-teal-400');
+
+                } else if (attacker.element === 'Kael') {
+                    const distanceX = Math.abs((attacker.x + attacker.w / 2) - (sage.x + sage.w / 2));
+                    if (distanceX < CUBE_SIZE + MELEE_RANGE) {
+                        sage.burnTimer = BURN_DURATION;
+                        logMessage(`¡KAEL! Has prendido fuego al Sabio.`, 'text-orange-500');
+                        tryApplyDamage(attacker, sage, calculateDamage(attacker, 'caracteristico') * 0.5, 'Kael');
+                    } else logMessage(`Kael falló: Debes estar cerca.`, 'text-gray-500');
+
+                } else if (attacker.element === 'Liora') {
+                    attacker.defenseBuffTimer = BUFF_DURATION;
+                    logMessage(`¡LIORA! Defensa x2.`, 'text-pink-400');
+
+                } else if (attacker.element === 'Agua') {
+                    if (attacker.waterBurstCharges <= 0) { logMessage(`Sin cargas.`, 'text-blue-300'); return; }
+                    launchProjectile(attacker, Math.round(calculateDamage(attacker, 'caracteristico')/3), true);
+                    attacker.waterBurstCharges--; attacker.attackCooldown = WATER_BURST_COOLDOWN; 
+                    return; 
+
+                } else if (attacker.element === 'Metal') {
+                    attacker.metalBuff = 2.0; logMessage(`¡BONO METAL!`, 'text-gray-400');
+
+                } else if (attacker.element === 'Madera') {
+                    vines.push({ x: attacker.x, y: GROUND_Y, w: CUBE_SIZE*2, h: CUBE_SIZE*2, duration: VINE_DURATION, damage: calculateDamage(attacker, 'caracteristico'), owner: attacker.name });
+                    logMessage(`¡Brotes de Vid!`, 'text-green-500');
+
+                } else if (attacker.element === 'Tierra') {
+                    if (sage.onGround) {
+                        if (tryApplyDamage(attacker, sage, calculateDamage(attacker, 'caracteristico'), 'Terremoto')) {
+                            logMessage(`¡TERREMOTO!`, 'text-yellow-800');
+                        }
+                    } else logMessage('Terremoto fallido: Aire.', 'text-yellow-600');
+
+                } else if (attacker.element === 'Fuego') {
+                    launchProjectile(attacker, calculateDamage(attacker, 'caracteristico'));
+                    logMessage(`Bola de Fuego lanzada.`, 'text-red-400');
+                }
+                attacker.attackCooldown = SPECIAL_ATTACK_COOLDOWN;
+            }
+        }
+
+        function launchProjectile(attacker, damage, isBurst = false) {
+            let color = attacker.element === 'Fuego' ? 'orange' : 'skyblue';
+            let speed = isBurst ? 10 : 8;
+            let size = isBurst ? PROJECTILE_SIZE * 0.7 : PROJECTILE_SIZE;
+            let direction = attacker.x < sage.x ? 1 : -1;
+            projectiles.push({
+                x: attacker.x + attacker.w/2, y: attacker.y + attacker.h/2, vx: direction * speed, vy: 0,
+                color: color, size: size, damage: damage, isSpecial: true, owner: attacker.name, isBurst: isBurst
+            });
+        }
+
+        function sageAI() {
+            const distance = sage.x - player.x;
+            const absoluteDistance = Math.abs(distance);
+            const isEnergyFull = sage.energy >= MAX_ENERGY;
+
+            // Movimiento
+            if (absoluteDistance < CUBE_SIZE * 2) sage.vx = distance > 0 ? MOVE_SPEED * 0.8 : -MOVE_SPEED * 0.8; 
+            else if (absoluteDistance < 55) sage.vx = (Math.random() < 0.05) ? 0 : sage.vx;
+            else if (absoluteDistance > 250) sage.vx = distance > 0 ? -MOVE_SPEED * 0.7 : MOVE_SPEED * 0.7; 
+            if (sage.onGround && Math.random() < 0.008) sage.vy = JUMP_VELOCITY;
+
+            // Ataques
+            if (sage.attackCooldown === 0 && isEnergyFull) {
+                // Lógica de Silvia (Curar solo si falta vida)
+                if (sage.element === 'Silvia') {
+                    if (sage.currentHP < sage.maxHP * 0.8) sageSpecialAttack();
+                } 
+                // Lógica de Edy (Usar para evadir)
+                else if (sage.element === 'Edy') {
+                    sageSpecialAttack();
+                }
+                // Otros ofensivos
+                else if (absoluteDistance < canvas.width * 0.9) {
+                     // Si es Kael, acercarse más
+                     if (sage.element === 'Kael' && absoluteDistance > 55) {
+                         sage.vx = distance > 0 ? -MOVE_SPEED : MOVE_SPEED; // Rush
+                     } else {
+                         sageSpecialAttack();
+                     }
+                }
+            } else if (sage.basicAttackCooldown === 0 && absoluteDistance < 55) {
+                let damage = calculateDamage(sage, 'basico');
+                if (sage.metalBuff > 1.0) { damage *= 2; sage.metalBuff = 1.0; }
+                
+                if (tryApplyDamage(sage, player, damage, 'Básico')) {
+                    logMessage(`Sabio golpe básico: ${Math.round(damage)} daño.`, 'text-purple-300');
+                }
+                sage.basicAttackCooldown = SAGE_BASIC_COOLDOWN;
+            }
+        }
+        
+        function sageSpecialAttack() {
+            const attacker = sage;
+            attacker.energy = 0;
+            const baseDamage = calculateDamage(attacker, 'caracteristico');
+
+            if (attacker.element === 'Edy') {
+                attacker.evasionTimer = FOG_DURATION;
+                logMessage(`¡SABIO EDY! Niebla activada.`, 'text-slate-400');
+            } else if (attacker.element === 'Silvia') {
+                const heal = attacker.maxHP * 0.2;
+                attacker.currentHP = Math.min(attacker.maxHP, attacker.currentHP + heal);
+                logMessage(`¡SABIO SILVIA! Se curó.`, 'text-teal-400');
+            } else if (attacker.element === 'Kael') {
+                player.burnTimer = BURN_DURATION;
+                logMessage(`¡SABIO KAEL! Te quemó.`, 'text-orange-500');
+                tryApplyDamage(attacker, player, baseDamage * 0.5, 'Kael');
+            } else if (attacker.element === 'Liora') {
+                attacker.defenseBuffTimer = BUFF_DURATION;
+                logMessage(`¡SABIO LIORA! Escudo.`, 'text-pink-500');
+            } else if (attacker.element === 'Fuego' || attacker.element === 'Agua') {
+                let color = attacker.element === 'Fuego' ? 'orange' : 'skyblue';
+                let direction = attacker.x > player.x ? -1 : 1;
+                projectiles.push({
+                    x: attacker.x+20, y: attacker.y+20, vx: direction * 6, vy: 0,
+                    color: color, size: PROJECTILE_SIZE, damage: baseDamage, isSpecial: true, owner: attacker.name
+                });
+                logMessage(`Sabio dispara ${attacker.element}.`, 'text-purple-400');
+            } else if (attacker.element === 'Madera') {
+                 vines.push({ x: attacker.x, y: GROUND_Y, w: 80, h: 80, duration: VINE_DURATION, damage: baseDamage, owner: attacker.name });
+                 logMessage(`¡Sabio invoca Brotes!`, 'text-purple-500');
+            } else if (attacker.element === 'Metal') {
+                attacker.metalBuff = 2.0; logMessage(`¡Sabio BONO METAL!`, 'text-gray-400');
+            } else if (attacker.element === 'Tierra') {
+                if (player.onGround) {
+                     if(tryApplyDamage(attacker, player, baseDamage, 'Terremoto')) logMessage(`¡SABIO TERREMOTO!`, 'text-yellow-800');
+                } else logMessage('Terremoto fallido: Aire.', 'text-yellow-600');
+            }
+            attacker.attackCooldown = SAGE_SPECIAL_COOLDOWN; 
+        }
+
+        function calculateDamage(attacker, type) {
+            const defender = attacker.name === 'Jugador' ? sage : player;
+            const attackerStat = type === 'basico' ? attacker.ba : attacker.sa;
+            let defStat = defender.def;
+            if (defender.defenseBuffTimer > 0) defStat *= 2;
+            return Math.max(1, Math.round(attackerStat - defStat * 0.5));
+        }
+
+        function updateProjectiles() {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                let p = projectiles[i];
+                p.x += p.vx; p.y += p.vy;
+                const target = p.owner === 'Jugador' ? sage : player;
+                if (p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height) {
+                    if (checkProjectileCollision(p, target)) {
+                        tryApplyDamage(p.owner === 'Jugador' ? player : sage, target, p.damage, 'Proyectil');
+                        projectiles.splice(i, 1);
+                    }
+                } else projectiles.splice(i, 1);
+            }
+        }
+
+        function updateVines() {
+            for (let i = vines.length - 1; i >= 0; i--) {
+                let vine = vines[i]; vine.duration--;
+                const playerHit = checkVineCollision(vine, player);
+                const sageHit = checkVineCollision(vine, sage);
+                if (vine.duration % 30 === 0 && vine.duration > 0) {
+                    // Daño de vid no es evasivo (es ambiental), pero apliquemos la regla general por simplicidad o dejémoslo fijo
+                    // Apliquemos regla general:
+                    if (playerHit && player.element !== 'Tierra') tryApplyDamage(sage, player, vine.damage*0.1, 'Vid');
+                    if (sageHit && sage.element !== 'Tierra') tryApplyDamage(player, sage, vine.damage*0.1, 'Vid');
+                }
+                if (vine.duration <= 0) vines.splice(i, 1);
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGround();
+            vines.forEach(drawVine);
+            drawCharacter(player);
+            drawCharacter(sage);
+            projectiles.forEach(drawProjectile);
+            if (gameState === GAME_STATE.EXPLORATION) drawInteractionPrompt();
+        }
+
+        function drawGround() {
+            ctx.fillStyle = '#6b7280'; ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+        }
+
+        function drawCharacter(char) {
+            ctx.fillStyle = char.isHit ? '#ef4444' : char.color; 
+            ctx.fillRect(char.x, char.y, char.w, char.h);
+            ctx.fillStyle = 'white'; ctx.font = "12px Inter"; ctx.textAlign = 'center';
+            ctx.fillText(char.name, char.x + char.w / 2, char.y - 10);
+
+            // VISUALES
+            if (char.metalBuff > 1.0) {
+                 ctx.fillStyle = '#ffcc00'; ctx.fillText('x2 DMG', char.x + char.w / 2, char.y - 30);
+            }
+            if (char.defenseBuffTimer > 0) { // Liora
+                ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3; ctx.strokeRect(char.x - 5, char.y - 5, char.w + 10, char.h + 10);
+                ctx.fillText('🛡️', char.x + char.w / 2, char.y - 45);
+            }
+            if (char.burnTimer > 0) { // Kael
+                ctx.fillStyle = '#f97316'; ctx.fillText('🔥', char.x + char.w / 2, char.y + char.h/2);
+            }
+            if (char.evasionTimer > 0) { // Edy
+                // Niebla visual
+                ctx.fillStyle = 'rgba(200, 200, 200, 0.5)';
+                ctx.beginPath(); ctx.arc(char.x + char.w/2, char.y + char.h/2, 40, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.fillText('🌫️', char.x + char.w / 2, char.y - 45);
+            }
+
+            // Cooldown Bar
+            if (char.name === 'Jugador' && char.attackCooldown > 0) {
+                const percent = char.attackCooldown / 120;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'; ctx.fillRect(char.x, char.y + char.h + 2, char.w, 5);
+                ctx.fillStyle = 'yellow'; ctx.fillRect(char.x, char.y + char.h + 2, char.w * (1 - percent), 5);
+            }
+            
+            // Energy Bar
+            if (gameState === GAME_STATE.COMBAT) {
+                const energyPercent = char.energy / MAX_ENERGY;
+                ctx.fillStyle = '#4b5563'; ctx.fillRect(char.x, char.y - 20, char.w, 5);
+                ctx.fillStyle = char.name === 'Jugador' ? '#f59e0b' : '#c084fc'; 
+                ctx.fillRect(char.x, char.y - 20, char.w * energyPercent, 5);
+
+                if (char.element === 'Agua' && char.name === 'Jugador') {
+                    const burstPercent = char.waterBurstCharges / 3;
+                    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(char.x, char.y - 26, char.w, 2);
+                    ctx.fillStyle = '#3b82f6'; ctx.fillRect(char.x, char.y - 26, char.w * burstPercent, 2);
+                }
+            }
+        }
+
+        function drawProjectile(p) {
+            ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2); ctx.fill();
+        }
+        function drawVine(vine) {
+            const target = vine.owner === 'Jugador' ? sage : player;
+            ctx.fillStyle = target.element !== 'Tierra' ? 'rgba(16, 185, 129, 0.5)' : '#10b981';
+            ctx.fillRect(vine.x, vine.y - vine.h, vine.w, vine.h);
+            ctx.fillStyle = 'white'; ctx.font = "bold 14px Inter"; ctx.textAlign = 'center';
+            ctx.fillText('🌿', vine.x + vine.w / 2, vine.y - vine.h / 2);
+        }
+        function drawInteractionPrompt() {
+            const centerX = (player.x + sage.x) / 2 + CUBE_SIZE / 2;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)'; ctx.font = "16px Inter"; ctx.textAlign = 'center';
+            if (checkCollision(player, sage)) ctx.fillText("¡COLISIÓN! Combate Iniciado.", centerX, GROUND_Y - 100);
+            else ctx.fillText("Acércate para interactuar y pelear.", centerX, GROUND_Y - 100);
+        }
+
+        function checkCollision(obj1, obj2) {
+            const tol = 10; 
+            return obj1.x < obj2.x + obj2.w + tol && obj1.x + obj1.w > obj2.x - tol && obj1.y < obj2.y + obj2.h && obj1.y + obj1.h > obj2.y;
+        }
+        function checkProjectileCollision(p, t) {
+            let testX = p.x, testY = p.y;
+            if (p.x < t.x) testX = t.x; else if (p.x > t.x + t.w) testX = t.x + t.w;
+            if (p.y < t.y) testY = t.y; else if (p.y > t.y + t.h) testY = t.y + t.h;
+            let distX = p.x - testX, distY = p.y - testY;
+            return Math.sqrt(distX*distX + distY*distY) <= p.size / 2;
+        }
+        function checkVineCollision(vine, char) { return char.x < vine.x + vine.w && char.x + char.w > vine.x && char.onGround; }
+        function updateHPBar(char, fill, text) {
+            document.getElementById(fill).style.width = `${(char.currentHP / char.maxHP) * 100}%`;
+            document.getElementById(text).textContent = `${Math.max(0, Math.round(char.currentHP))}/${char.maxHP}`;
+        }
+
+        function updatePlayerSpecialUI() {
+            const btnK = document.getElementById('btn-special');
+            const btnL = document.getElementById('btn-charge');
+            const energyFull = player.energy >= MAX_ENERGY;
+            
+            btnL.classList.add('hidden');
+            document.getElementById('ctrl-charge-li').classList.add('hidden');
+            btnK.disabled = !energyFull || player.attackCooldown > 0;
+            
+            let kText = 'Mov. Característico';
+            let bgClass = 'bg-yellow-600';
+
+            if (player.element === 'Edy') { kText = 'Activar Niebla'; bgClass = 'bg-gray-600'; }
+            else if (player.element === 'Silvia') { kText = 'Curación'; bgClass = 'bg-teal-500'; }
+            else if (player.element === 'Kael') { kText = 'Ataque Estado'; bgClass = 'bg-orange-600'; }
+            else if (player.element === 'Liora') { kText = 'Protección Ígnea'; bgClass = 'bg-pink-600'; }
+            else if (player.element === 'Agua') {
+                const hasCharges = player.waterBurstCharges > 0;
+                btnL.classList.remove('hidden'); document.getElementById('ctrl-charge-li').classList.remove('hidden');
+                btnK.innerHTML = `Lanzar Ráfaga (K) (${player.waterBurstCharges}/3)`;
+                btnK.disabled = !hasCharges || player.attackCooldown > 0;
+                btnK.className = `w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg text-sm`;
+                const canCharge = energyFull && player.waterBurstCharges < 3;
+                btnL.disabled = !canCharge || player.attackCooldown > 0;
+                btnL.innerHTML = `Cargar (L) (${player.energy}/${MAX_ENERGY})`;
+                return; 
+            } else if (player.element === 'Metal') { kText = 'Potenciar Ataque'; bgClass = player.metalBuff > 1.0 ? 'bg-green-500' : 'bg-gray-400';
+            } else if (player.element === 'Fuego') { kText = 'Bola de Fuego'; bgClass = 'bg-red-600';
+            } else if (player.element === 'Madera') { kText = 'Brotes de Vid'; bgClass = 'bg-green-600';
+            } else if (player.element === 'Tierra') { kText = 'Terremoto'; bgClass = 'bg-yellow-800'; }
+
+            btnK.innerHTML = `${kText} (K) (${player.energy}/${MAX_ENERGY})`;
+            btnK.className = `w-full ${bgClass} hover:opacity-80 text-white font-bold py-2 px-4 rounded-lg text-sm`;
+        }
+
+        function logMessage(msg, color = 'text-gray-300') {
+            const log = document.getElementById('combat-log');
+            const p = document.createElement('p');
+            p.className = `${color} transition-opacity duration-300`;
+            p.innerHTML = `[${(new Date()).toLocaleTimeString()}] ${msg}`;
+            if (log.children.length > 15) log.removeChild(log.children[0]);
+            log.appendChild(p); log.scrollTop = log.scrollHeight;
+        }
+
+        function endGame(winner) {
+            gameState = GAME_STATE.GAME_OVER;
+            const modal = document.getElementById('game-over-modal');
+            const title = document.getElementById('modal-title');
+            const msg = document.getElementById('modal-message');
+            if (winner === 'player') {
+                title.textContent = '🎉 ¡VICTORIA! 🎉'; title.className = "text-3xl font-bold mb-4 text-green-600";
+                msg.textContent = `Has derrotado al Sabio con ${player.element}.`;
+            } else {
+                title.textContent = '💀 DERROTA 💀'; title.className = "text-3xl font-bold mb-4 text-red-600";
+                msg.textContent = `El Sabio te superó con ${sage.element}.`;
+            }
+            modal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
